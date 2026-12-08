@@ -21,13 +21,13 @@
     if(sField&&!$(noteId)){
       sField.insertAdjacentHTML('beforeend','<div id="'+noteId+'" class="smallnote" style="margin-top:5px;color:#52647a">Pabrik Asal otomatis dari Batch/Series: <b>'+(factory||'menunggu awalan S/R')+'</b></div>');
     }else if($(noteId)){
-      $(noteId).innerHTML='Pabrik Asal otomatis dari Batch/Series: <b>'+(factory||'menunggu awalan S/R')+'</b>';
+      const next='Pabrik Asal otomatis dari Batch/Series: <b>'+(factory||'menunggu awalan S/R')+'</b>';if($(noteId).innerHTML!==next)$(noteId).innerHTML=next;
     }
   }
   function relabelRemark(){
     ['fCauseDetail','cCauseDetail'].forEach(id=>{
       const el=$(id),field=el?.closest('.field'); if(!field)return;
-      const l=field.querySelector('label'); if(l)l.textContent='Remark / Keterangan';
+      const l=field.querySelector('label'); if(l&&l.textContent!=='Remark / Keterangan')l.textContent='Remark / Keterangan';
     });
   }
   function syncAutoFactory(){
@@ -63,47 +63,21 @@
     if(['fSeries','cSeries'].includes(e.target?.id))syncAutoFactory();
   },true);
 
-  async function setMotifType(id,value,sel){
-    const old=sel.dataset.last||'Motif Standard';
-    sel.disabled=true;
-    try{
-      await rpc('breakage_incident_set_motif_type_v120',{p_incident_id:Number(id),p_motif_type:value});
-      sel.dataset.last=value;
-      try{
-        const row=INCIDENTS.find(x=>Number(x.incident_id)===Number(id));if(row)row.motif_type=value;
-      }catch(_){}
-      sel.style.borderColor='#12a150';
-    }catch(e){
-      sel.value=old;
-      sel.style.borderColor='#c42d26';
-      alert('Gagal menyimpan Motif Type: '+cleanErr(e.message||e));
-    }finally{
-      sel.disabled=false;
-      setTimeout(()=>{sel.style.borderColor='';},1200);
-    }
-  }
-
   function addSpvMotifDropdowns(){
     if(!isSpv())return;
-    const body=$('historyBody'); if(!body)return;
-    const trs=[...body.querySelectorAll('tr')];
-    let rows=[];try{rows=(Array.isArray(INCIDENTS)?INCIDENTS:[])}catch(_){}
-    rows.forEach((r,i)=>{
-      const tr=trs[i],td=tr?.lastElementChild;if(!td||td.querySelector('[data-motif-v120]'))return;
-      const wrap=document.createElement('div');
-      wrap.dataset.motifV120='1';
-      wrap.style.cssText='display:flex;align-items:center;gap:4px;margin-bottom:5px;justify-content:flex-end';
-      const sel=document.createElement('select');
-      sel.className='mini';
-      sel.title='Motif / Keterangan Standar';
-      sel.style.cssText='min-width:118px;max-width:145px;padding:5px 6px;border:1px solid #b8c8da;border-radius:6px;background:white;font-size:10px';
-      sel.innerHTML='<option value="Motif Standard">Motif Standard</option><option value="Motif TP">Motif TP</option>';
-      sel.value=r.motif_type||'Motif Standard';
-      sel.dataset.last=sel.value;
-      sel.onchange=()=>setMotifType(r.incident_id,sel.value,sel);
-      wrap.appendChild(sel);
-      td.insertBefore(wrap,td.firstChild);
-    });
+    const body=$('historyBody');if(!body)return;
+    const rows=Array.isArray(INCIDENTS)?INCIDENTS:[];
+    for(const tr of body.querySelectorAll('tr')){
+      const td=tr.lastElementChild;if(!td)continue;
+      const button=tr.querySelector('[onclick*="viewIncident("]');
+      const id=button?.getAttribute('onclick')?.match(/viewIncident\((\d+)\)/)?.[1];
+      if(!id)continue;
+      const r=rows.find(x=>Number(x.incident_id)===Number(id));if(!r)continue;
+      let badge=td.querySelector('[data-motif-v120]');
+      if(!badge){badge=document.createElement('div');badge.dataset.motifV120='1';badge.style.cssText='font-size:11px;font-weight:700;color:#235783;margin-bottom:5px;text-align:right';td.prepend(badge);}
+      const label=(r.motif_type||'Review Required')+' · Otomatis';
+      if(badge.textContent!==label)badge.textContent=label;
+    }
   }
 
   try{
